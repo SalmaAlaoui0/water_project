@@ -2,7 +2,8 @@ from otree.api import *
 
 class C(BaseConstants):
     NAME_IN_URL = 'water_game'
-    PLAYERS_PER_GROUP = None
+    PLAYERS_PER_GROUP = 5
+    NUM_GROUPS = 10
     NUM_ROUNDS = 5
     MAX_WATER = 80
 
@@ -12,7 +13,8 @@ class Subsession(BaseSubsession):
 
 
 class Group(BaseGroup):
-    pass
+    total_water = models.IntegerField(initial=0)
+    remaining_water = models.IntegerField(initial=0)
 
 
 class Player(BasePlayer):
@@ -29,20 +31,32 @@ class Decision(Page):
     form_model = 'player'
     form_fields = ['water']
 
-    def before_next_page(self, timeout_happened=False):
-        # In this context, 'self' is likely already the player object
-        self.result = (self.water * 0.3) / 2
+
+class ResultsWaitPage(WaitPage):
+    @staticmethod
+    def after_all_players_arrive(group: Group):
+        players = group.get_players()
+        total_water = sum(p.water for p in players)
+        group.total_water = total_water
+        group.remaining_water = max(0, C.MAX_WATER - total_water)
+
+        # Everyone in the group is affected by total extraction.
+        depletion_factor = group.remaining_water / C.MAX_WATER
+        for p in players:
+            p.result = (p.water * 0.3) / 2 * depletion_factor
 
 
 
 class Results(Page):
     def vars_for_template(player): # Note: 'player' is passed here automatically
-        # No 'self.' needed!
-        # print(f"DEBUG: Water is {player.water}, Result is {player.result}")
-        
+
         return {
             "water": player.water,
-            "result": player.result
+            "result": player.result,
+            "group_total_water": player.group.total_water,
+            "group_remaining_water": player.group.remaining_water,
+            "player_id": player.id_in_group,
+            "group_id": player.group.id_in_subsession,
         }
 
-page_sequence = [Decision, Results]
+page_sequence = [Decision, ResultsWaitPage, Results]

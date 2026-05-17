@@ -4,7 +4,7 @@ SESSION_CONFIGS = [
     dict(
         name='water_game',
         display_name="Water Usage Game",
-        num_demo_participants=1,
+        num_demo_participants=50,
         app_sequence=['water_game'],
     ),
 ]
